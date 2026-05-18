@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+*.tmp
+*.bak
+*.lock
+.DS_Store
+Thumbs.db
+*.aprx
+*.gdb/
+*.atbx

@@ -454,7 +454,7 @@ DATASETS = [{'buffer_ft': 75,
   'primary_secondary': 'Primary',
   'source_url': 'https://services.arcgis.com/hRUr1F8lE8Jq2uJo/arcgis/rest/services/Washington_Rochambeau_National_Historic_Trail_Route/FeatureServer/2'}]
 
-APPEIT_INDEX_ITEM_ID = "aae59deab57e43318fc47dc8e5870950"
+APPEIT_INDEX_ITEM_ID = "3792465f1b134f168d7cd0aecbb12945"
 DEFAULT_MAP_NAME = "ArcGIS Pro Permitting and Environmental Information Tool (APPEIT) Map"
 WGS84 = arcpy.SpatialReference(4326)
 
@@ -617,18 +617,32 @@ def get_layer_datasource_text(layer):
 def get_project_layers(map_name):
     aprx = arcpy.mp.ArcGISProject("CURRENT")
     maps = aprx.listMaps(map_name)
+
     if not maps:
         warn(f"Map named '{map_name}' not found. Searching all maps in the project instead.")
         maps = aprx.listMaps()
 
-    layers = []
-    for m in maps:
-        for lyr in m.listLayers():
+    def collect_feature_layers(container):
+        layers = []
+
+        for lyr in container.listLayers():
             try:
                 if lyr.isFeatureLayer:
                     layers.append(lyr)
+
+                if lyr.isGroupLayer:
+                    layers.extend(collect_feature_layers(lyr))
+
             except Exception:
                 continue
+
+        return layers
+
+    layers = []
+
+    for m in maps:
+        layers.extend(collect_feature_layers(m))
+
     return layers
 
 
@@ -638,11 +652,30 @@ def build_layer_lookup(layers):
     by_service_token = {}
 
     for lyr in layers:
-        by_norm_name.setdefault(normalize(lyr.name), lyr)
+        # 1. Store regular layer name
+        try:
+            by_norm_name.setdefault(normalize(lyr.name), lyr)
+        except Exception:
+            pass
+
+        # 2. Store longName, which matters when layer is inside a group
+        try:
+            by_norm_name.setdefault(normalize(lyr.longName), lyr)
+
+            # Also store only the final layer name from the longName
+            # Example: Floodplains/Wetands\USA_Flood_Hazard_Areas -> USA_Flood_Hazard_Areas
+            short_name = lyr.longName.split("\\")[-1]
+            by_norm_name.setdefault(normalize(short_name), lyr)
+        except Exception:
+            pass
+
+        # 3. Store source/service token
         ds_text = get_layer_datasource_text(lyr)
         token = service_token(ds_text)
+
         if token:
             by_service_token.setdefault(token, lyr)
+
     return by_norm_name, by_service_token
 
 
@@ -656,6 +689,8 @@ def find_layer_for_dataset(dataset, layers, by_norm_name, by_service_token):
 
     # 2. Name match against conflict_type.
     name_key = normalize(dataset.get("conflict_type"))
+    arcpy.AddMessage(f"Trying to match dataset name: {dataset.get('conflict_type')} -> normalized as: {name_key}")
+
     if name_key in by_norm_name:
         return by_norm_name[name_key]
 
@@ -674,18 +709,65 @@ def find_layer_for_dataset(dataset, layers, by_norm_name, by_service_token):
         if src_norm and (src_norm in ds_norm or wanted_token in ds_norm):
             return lyr
 
+        # Special fallback for USA Flood Hazard Areas
+    # This uses the FeatureServer layer directly if the map lookup fails.
+    if name_key == normalize("USA_Flood_Hazard_Areas"):
+        flood_url = "https://services5.arcgis.com/7weheFjxuNkGGiZi/arcgis/rest/services/USA_Flood_Hazard_Areas_view/FeatureServer/0"
+
+        try:
+            arcpy.AddWarning("Map lookup failed for USA_Flood_Hazard_Areas. Using FeatureServer URL fallback.")
+            flood_layer = arcpy.management.MakeFeatureLayer(
+                flood_url,
+                "USA_Flood_Hazard_Areas_fallback"
+            ).getOutput(0)
+
+            return flood_layer
+
+        except Exception as ex:
+            arcpy.AddWarning(f"FeatureServer fallback also failed for USA_Flood_Hazard_Areas: {ex}")
+
     return None
 
 
-def get_appeit_index_table():
+def get_appeit_index_rows():
+    """
+    Load the custom DEA APPEIT index CSV from ArcGIS Online.
+    This replaces the official APPEIT index table.
+    """
     try:
+        import os
+        import csv
+        import tempfile
+        from arcgis.gis import GIS
+
         gis = GIS("pro")
         item = gis.content.get(APPEIT_INDEX_ITEM_ID)
+
         if item is None:
-            fail("Could not access APPEIT index table item. Check ArcGIS Pro sign-in/network.")
-        return item.tables[0]
+            fail("Could not access custom DEA APPEIT index CSV item. Check ArcGIS Pro sign-in/network.")
+
+        arcpy.AddMessage(f"Loaded custom DEA APPEIT index item: {item.title}")
+
+        temp_dir = tempfile.mkdtemp()
+        downloaded_path = item.download(save_path=temp_dir)
+
+        if downloaded_path is None or not os.path.exists(downloaded_path):
+            fail("Could not download custom DEA APPEIT index CSV item.")
+
+        rows = []
+
+        with open(downloaded_path, mode="r", encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f)
+
+            for row in reader:
+                rows.append(row)
+
+        arcpy.AddMessage(f"Custom APPEIT index rows loaded: {len(rows)}")
+
+        return rows
+
     except Exception as ex:
-        fail(f"Could not load APPEIT index table: {ex}")
+        fail(f"Could not load custom DEA APPEIT index CSV: {ex}")
 
 
 def sql_escape(value):
@@ -693,27 +775,46 @@ def sql_escape(value):
 
 
 def get_index_info(index_table, layer_name, fallback_dataset):
-    """Read APPEIT Category, Field, and ResourceArea for a layer."""
+    """Read APPEIT Category, Field, and ResourceArea for a layer from the custom CSV index."""
     info = {
         "category": fallback_dataset.get("potential_requirement") or "NA",
         "layer_name": layer_name,
         "group_field": None,
         "resource_area": "NA",
     }
+
     try:
-        query = index_table.query(where=f"Layer='{sql_escape(layer_name)}'")
-        if len(query) == 1:
-            attrs = query.features[0].attributes
+        matches = []
+
+        for attrs in index_table:
+            csv_layer_name = attrs.get("Layer")
+
+            if normalize(csv_layer_name) == normalize(layer_name):
+                matches.append(attrs)
+
+        if len(matches) == 1:
+            attrs = matches[0]
+
             info["category"] = attrs.get("Category") or info["category"]
             info["layer_name"] = attrs.get("Layer") or layer_name
-            info["group_field"] = attrs.get("Field")
+            info["group_field"] = attrs.get("Field") or None
             info["resource_area"] = attrs.get("ResourceArea") or "NA"
-        elif len(query) == 0:
+
+        elif len(matches) == 0:
             warn(f"No APPEIT index-table match for layer '{layer_name}'. Using fallback values.")
+
         else:
-            warn(f"Multiple APPEIT index-table matches for layer '{layer_name}'. Using fallback values.")
+            warn(f"Multiple APPEIT index-table matches for layer '{layer_name}'. Using first match.")
+            attrs = matches[0]
+
+            info["category"] = attrs.get("Category") or info["category"]
+            info["layer_name"] = attrs.get("Layer") or layer_name
+            info["group_field"] = attrs.get("Field") or None
+            info["resource_area"] = attrs.get("ResourceArea") or "NA"
+
     except Exception as ex:
-        warn(f"Could not query APPEIT index table for '{layer_name}': {ex}")
+        warn(f"Could not read APPEIT index info for '{layer_name}': {ex}")
+
     return info
 
 
@@ -912,7 +1013,7 @@ log("=== Starting BEAD APPEIT-style Buffer Conflict Analysis ===")
 log(f"Output GDB: {output_gdb}")
 log(f"CSV Output: {csv_output}")
 
-index_table = get_appeit_index_table()
+index_table = get_appeit_index_rows()
 layers = get_project_layers(appeit_map_name)
 if not layers:
     fail("No feature layers found in the APPEIT map or project.")

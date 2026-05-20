@@ -18,8 +18,8 @@ What it creates:
 - Conflict_25_Secondary_POINT
 - Conflict_25_Secondary_LINE
 - Conflict_25_Secondary_POLYGON
-- What_Is_The_Lat_Long
-- CSV with Result ID, Category, Layer Name, Area Name, Latitude, Longitude
+- What_Is_The_Lat_Long, including County
+- CSV with Result ID, Category, Layer Name, Area Name, County, Latitude, Longitude
 
 Notes:
 - This expects the APPEIT layers to already be in ArcGIS Pro.
@@ -458,6 +458,12 @@ APPEIT_INDEX_ITEM_ID = "3792465f1b134f168d7cd0aecbb12945"
 DEFAULT_MAP_NAME = "ArcGIS Pro Permitting and Environmental Information Tool (APPEIT) Map"
 WGS84 = arcpy.SpatialReference(4326)
 
+# County enrichment settings.
+# The URL may be provided as either the FeatureServer root or the specific layer endpoint.
+COUNTY_BOUNDARIES_URL = "https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Counties_Generalized_Boundaries/FeatureServer"
+COUNTY_NAME_FIELD = "NAME"
+COUNTY_OUTPUT_FIELD = "County"
+
 STANDARD_FIELDS = [
     ("Category", "TEXT", 255),
     ("Layer_Name", "TEXT", 255),
@@ -476,7 +482,7 @@ STANDARD_FIELDS = [
 KEEP_FIELDS = set([
     "OBJECTID", "FID", "Shape", "Shape_Length", "Shape_Area", "Shape__Length", "Shape__Area", "ORIG_FID",
     "Result_ID", "Category", "Layer_Name", "Area_Name", "Latitude", "Longitude", "Buffer_Ft", "Primary_Secondary",
-    "Source_URL", "Source_Geometry", "Potential_Requirement", "ResourceArea", "GroupField",
+    "Source_URL", "Source_Geometry", "Potential_Requirement", "ResourceArea", "GroupField", COUNTY_OUTPUT_FIELD,
 ])
 
 # ---------------------------------------------------------------------
@@ -916,11 +922,11 @@ def geometry_bucket(shape_type):
     return None, None
 
 
-def create_lat_long_point_fc(output_gdb):
-    out_fc = os.path.join(output_gdb, "What_Is_The_Lat_Long")
+def create_lat_long_point_fc(workspace, name="What_Is_The_Lat_Long"):
+    out_fc = os.path.join(workspace, name)
     if arcpy.Exists(out_fc):
         arcpy.management.Delete(out_fc)
-    arcpy.management.CreateFeatureclass(output_gdb, "What_Is_The_Lat_Long", "POINT", spatial_reference=WGS84)
+    arcpy.management.CreateFeatureclass(workspace, name, "POINT", spatial_reference=WGS84)
     ensure_field(out_fc, "Result_ID", "LONG")
     add_standard_fields(out_fc)
     return out_fc
@@ -972,6 +978,108 @@ def assign_result_ids(latlong_fc):
             result_id += 1
 
 
+def county_layer_url(county_url):
+    """Return a specific FeatureServer/MapServer layer URL from either a root service URL or layer URL."""
+    url = str(county_url or "").strip().rstrip("/")
+    if not url:
+        return url
+
+    # If the URL already ends with a numeric layer id, use it as-is.
+    if re.search(r"/(FeatureServer|MapServer)/\d+$", url, flags=re.IGNORECASE):
+        return url
+
+    # If the URL is the service root, default to layer 0.
+    if re.search(r"/(FeatureServer|MapServer)$", url, flags=re.IGNORECASE):
+        return url + "/0"
+
+    return url
+
+
+def add_county_to_latlong_points(latlong_fc, output_gdb, county_url, county_name_field):
+    """
+    Create final What_Is_The_Lat_Long output by spatially joining each lat/long
+    point to the county polygon it intersects.
+
+    The field mapping keeps all existing lat/long fields and adds only one
+    county attribute field named County.
+    """
+    final_fc = os.path.join(output_gdb, "What_Is_The_Lat_Long")
+    if arcpy.Exists(final_fc):
+        arcpy.management.Delete(final_fc)
+
+    county_layer_name = "County_Boundaries_For_LatLong_Join"
+    county_layer = None
+
+    try:
+        layer_url = county_layer_url(county_url)
+        log(f"Loading county boundaries: {layer_url}")
+        county_layer = arcpy.management.MakeFeatureLayer(layer_url, county_layer_name).getOutput(0)
+
+        resolved_county_field = resolve_field_name(county_layer, county_name_field)
+        if not resolved_county_field:
+            raise RuntimeError(
+                f"County name field '{county_name_field}' was not found in the county boundary layer."
+            )
+
+        field_mappings = arcpy.FieldMappings()
+        field_mappings.addTable(latlong_fc)
+
+        county_field_map = arcpy.FieldMap()
+        county_field_map.addInputField(county_layer, resolved_county_field)
+
+        out_field = county_field_map.outputField
+        out_field.name = COUNTY_OUTPUT_FIELD
+        out_field.aliasName = COUNTY_OUTPUT_FIELD
+        out_field.length = 255
+        county_field_map.outputField = out_field
+
+        field_mappings.addFieldMap(county_field_map)
+
+        arcpy.analysis.SpatialJoin(
+            target_features=latlong_fc,
+            join_features=county_layer,
+            out_feature_class=final_fc,
+            join_operation="JOIN_ONE_TO_ONE",
+            join_type="KEEP_ALL",
+            field_mapping=field_mappings,
+            match_option="INTERSECT"
+        )
+
+        # Spatial Join may add system fields such as Join_Count/TARGET_FID.
+        keep_standard_fields_only(final_fc)
+
+        # If the county service contains blank values or a point falls outside a county,
+        # keep the row and mark the county as Unknown rather than dropping the result.
+        with arcpy.da.UpdateCursor(final_fc, [COUNTY_OUTPUT_FIELD]) as cursor:
+            for row in cursor:
+                if row[0] in (None, ""):
+                    row[0] = "Unknown"
+                    cursor.updateRow(row)
+
+        return final_fc
+
+    except Exception as ex:
+        warn(f"County enrichment failed. Keeping lat/long output without county values: {ex}")
+
+        arcpy.management.CopyFeatures(latlong_fc, final_fc)
+        ensure_field(final_fc, COUNTY_OUTPUT_FIELD, "TEXT", 255)
+
+        with arcpy.da.UpdateCursor(final_fc, [COUNTY_OUTPUT_FIELD]) as cursor:
+            for row in cursor:
+                row[0] = "Unknown"
+                cursor.updateRow(row)
+
+        keep_standard_fields_only(final_fc)
+        return final_fc
+
+    finally:
+        try:
+            if county_layer is not None:
+                arcpy.management.Delete(county_layer)
+        except Exception:
+            pass
+
+
 def export_csv(latlong_fc, csv_path):
     folder = os.path.dirname(csv_path)
     if folder and not os.path.exists(folder):
@@ -987,6 +1095,7 @@ def export_csv(latlong_fc, csv_path):
             "Area Name",
             "Buffer Ft",
             "Primary Secondary",
+            "County",
             "Latitude",
             "Longitude"
         ])
@@ -1000,6 +1109,7 @@ def export_csv(latlong_fc, csv_path):
                 "Area_Name",
                 "Buffer_Ft",
                 "Primary_Secondary",
+                COUNTY_OUTPUT_FIELD,
                 "Latitude",
                 "Longitude"
             ]
@@ -1150,16 +1260,26 @@ for final_name, temp_list in temps_by_output.items():
     else:
         log(f"[NO RESULTS] {final_name}")
 
-# Create What_Is_The_Lat_Long point layer from the six visual outputs.
+# Create raw lat/long point layer from the six visual outputs.
+# County enrichment is applied as a final isolated step so the core conflict logic stays unchanged.
 log("\n=== Creating What_Is_The_Lat_Long ===")
-latlong_fc = create_lat_long_point_fc(output_gdb)
+raw_latlong_fc = create_lat_long_point_fc(scratch_gdb, "tmp_What_Is_The_Lat_Long_Raw")
 for fc in final_outputs:
-    append_to_latlong_points(fc, latlong_fc)
-latlong_count = int(arcpy.management.GetCount(latlong_fc)[0])
-assign_result_ids(latlong_fc)
-log(f"[OK] What_Is_The_Lat_Long records: {latlong_count}")
+    append_to_latlong_points(fc, raw_latlong_fc)
+latlong_count = int(arcpy.management.GetCount(raw_latlong_fc)[0])
+assign_result_ids(raw_latlong_fc)
+log(f"[OK] Raw What_Is_The_Lat_Long records: {latlong_count}")
 
-# Export CSV.
+log("\n=== Adding County Names To What_Is_The_Lat_Long ===")
+latlong_fc = add_county_to_latlong_points(
+    raw_latlong_fc,
+    output_gdb,
+    COUNTY_BOUNDARIES_URL,
+    COUNTY_NAME_FIELD
+)
+log(f"[OK] County-enriched What_Is_The_Lat_Long created: {latlong_fc}")
+
+# Export CSV from the same county-enriched point output.
 log("\n=== Exporting CSV ===")
 export_csv(latlong_fc, csv_output)
 log(f"[OK] CSV created: {csv_output}")
@@ -1173,6 +1293,13 @@ for temp_list in temps_by_output.values():
                 arcpy.management.Delete(temp_fc)
         except Exception:
             pass
+
+try:
+    if 'raw_latlong_fc' in locals() and arcpy.Exists(raw_latlong_fc):
+        arcpy.management.Delete(raw_latlong_fc)
+except Exception:
+    pass
+
 log("[OK] Temporary outputs cleaned")
 
 add_outputs_to_current_map(final_outputs + [latlong_fc])

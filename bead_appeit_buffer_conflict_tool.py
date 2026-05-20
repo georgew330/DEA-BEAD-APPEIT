@@ -19,7 +19,7 @@ What it creates:
 - Conflict_25_Secondary_LINE
 - Conflict_25_Secondary_POLYGON
 - What_Is_The_Lat_Long
-- CSV with Category, Layer Name, Area Name, Latitude, Longitude
+- CSV with Result ID, Category, Layer Name, Area Name, Latitude, Longitude
 
 Notes:
 - This expects the APPEIT layers to already be in ArcGIS Pro.
@@ -113,15 +113,15 @@ DATASETS = [{'buffer_ft': 75,
   'potential_requirement': 'Agency Coordination / Consultation',
   'primary_secondary': 'Primary',
   'source_url': 'https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/USFWS_Critical_Habitat/FeatureServer/2'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'Impaired_Waters_Areas',
   'potential_requirement': 'Agency Coordination / Consultation',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://services3.arcgis.com/OYP7N6mAJJCyH6hd/arcgis/rest/services/ATTAINS_Assessment/FeatureServer/2'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'Sole_Source_Aquifers',
   'potential_requirement': 'Agency Coordination / Consultation',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://geopub.epa.gov/arcgis/rest/services/NEPAssist/Water/MapServer/6'},
  {'buffer_ft': 25,
   'conflict_type': 'Ozone_2015',
@@ -178,10 +178,10 @@ DATASETS = [{'buffer_ft': 75,
   'potential_requirement': 'Permit / Authorization Likely',
   'primary_secondary': 'Primary',
   'source_url': 'https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_ALPStatusAndEncumbrance_01/MapServer/71'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'USGS_Coal_Fields',
   'potential_requirement': 'Informational / Reference Only',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/USA_Coal_Fields_view/FeatureServer/0'},
  {'buffer_ft': 75,
   'conflict_type': 'USFWS_Wetlands',
@@ -198,20 +198,20 @@ DATASETS = [{'buffer_ft': 75,
   'potential_requirement': 'Permit / Authorization Likely',
   'primary_secondary': 'Secondary',
   'source_url': 'https://cbrsgis.wim.usgs.gov/arcgis/rest/services/CoastalBarrierResourcesSystem/MapServer/3'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'Coastal_Zone_Mgmt',
   'potential_requirement': 'Agency Coordination / Consultation',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://coast.noaa.gov/arcgis/rest/services/Hosted/CoastalZoneManagementAct/FeatureServer/0'},
  {'buffer_ft': 25,
   'conflict_type': 'Coral_Reef_Habitat',
   'potential_requirement': 'Agency Coordination / Consultation',
   'primary_secondary': 'Secondary',
   'source_url': 'https://services3.arcgis.com/OYP7N6mAJJCyH6hd/arcgis/rest/services/Coral_Reef_Habitat_Combined/FeatureServer/0'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'Leveed_Areas',
   'potential_requirement': 'Permit / Authorization Likely',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://geospatial.sec.usace.army.mil/dls/rest/services/NLD/Public/FeatureServer/16'},
  {'buffer_ft': 75,
   'conflict_type': 'NRHP_Polygons',
@@ -228,10 +228,10 @@ DATASETS = [{'buffer_ft': 75,
   'potential_requirement': 'Agency Coordination / Consultation',
   'primary_secondary': 'Primary',
   'source_url': 'https://geospatial.sec.usace.army.mil/server/rest/services/CPN/Corps_Project_Notebook/FeatureServer/0'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'GSA_Federal_Real_Property',
   'potential_requirement': 'Informational / Reference Only',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://services3.arcgis.com/OYP7N6mAJJCyH6hd/arcgis/rest/services/GSA_Federal_Real_Property_FY24/FeatureServer/0'},
  {'buffer_ft': 75,
   'conflict_type': 'RCRA',
@@ -248,10 +248,10 @@ DATASETS = [{'buffer_ft': 75,
   'potential_requirement': 'Environmental Review / Documentation',
   'primary_secondary': 'Primary',
   'source_url': 'https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/FRS_INTERESTS_NPDES_MAJOR/FeatureServer/0'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'TRI',
   'potential_requirement': 'Environmental Review / Documentation',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/FRS_INTERESTS_TRI/FeatureServer/0'},
  {'buffer_ft': 75,
   'conflict_type': 'Superfund_NPL',
@@ -278,20 +278,20 @@ DATASETS = [{'buffer_ft': 75,
   'potential_requirement': 'Environmental Review / Documentation',
   'primary_secondary': 'Primary',
   'source_url': 'https://services3.arcgis.com/OYP7N6mAJJCyH6hd/arcgis/rest/services/EIA___Underground_Natural_Gas_Storage/FeatureServer/0'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'EIA_Power_Plants',
   'potential_requirement': 'Environmental Review / Documentation',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/Power_Plants_in_the_US/FeatureServer/0'},
  {'buffer_ft': 75,
   'conflict_type': 'USFS_Comm_Sites',
   'potential_requirement': 'Environmental Review / Documentation',
   'primary_secondary': 'Primary',
   'source_url': 'https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_SpecialUsesCommunicationsSites_01/MapServer/0'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'Coal_Mines',
   'potential_requirement': 'Environmental Review / Documentation',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/Surface_and_Underground_Coal_Mines_in_the_US/FeatureServer/0'},
  {'buffer_ft': 75,
   'conflict_type': 'Railroad_Crossings',
@@ -303,20 +303,20 @@ DATASETS = [{'buffer_ft': 75,
   'potential_requirement': 'Cultural / Historic Review',
   'primary_secondary': 'Primary',
   'source_url': 'https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/nrhp_points_v1/FeatureServer/0'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'Impaired_Waters_Points',
   'potential_requirement': 'Agency Coordination / Consultation',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://services3.arcgis.com/OYP7N6mAJJCyH6hd/arcgis/rest/services/ATTAINS_Assessment/FeatureServer/0'},
  {'buffer_ft': 75,
   'conflict_type': 'USACE_Waterway_Network',
   'potential_requirement': 'Permit / Authorization Likely',
   'primary_secondary': 'Primary',
   'source_url': 'https://services7.arcgis.com/n1YM8pTrFmm7L4hs/ArcGIS/rest/services/Waterway_Networks/FeatureServer/1'},
- {'buffer_ft': 75,
+ {'buffer_ft': 25,
   'conflict_type': 'Impaired_Waters_Lines',
   'potential_requirement': 'Agency Coordination / Consultation',
-  'primary_secondary': 'Primary',
+  'primary_secondary': 'Secondary',
   'source_url': 'https://services3.arcgis.com/OYP7N6mAJJCyH6hd/arcgis/rest/services/ATTAINS_Assessment/FeatureServer/1'},
  {'buffer_ft': 75,
   'conflict_type': 'EIA_NatGas_Pipelines',
@@ -470,12 +470,12 @@ STANDARD_FIELDS = [
     ("Source_Geometry", "TEXT", 50),
     ("Potential_Requirement", "TEXT", 255),
     ("ResourceArea", "TEXT", 255),
-    ("GroupField", "TEXT", 255),
+    ("GroupField", "TEXT", 255)
 ]
 
 KEEP_FIELDS = set([
     "OBJECTID", "FID", "Shape", "Shape_Length", "Shape_Area", "Shape__Length", "Shape__Area", "ORIG_FID",
-    "Category", "Layer_Name", "Area_Name", "Latitude", "Longitude", "Buffer_Ft", "Primary_Secondary",
+    "Result_ID", "Category", "Layer_Name", "Area_Name", "Latitude", "Longitude", "Buffer_Ft", "Primary_Secondary",
     "Source_URL", "Source_Geometry", "Potential_Requirement", "ResourceArea", "GroupField",
 ])
 
@@ -531,11 +531,18 @@ def service_token(url):
     """Return a loose service/layer token for URL matching."""
     if not url:
         return ""
+
     u = str(url).lower().rstrip("/")
-    # Example: .../rest/services/NPS_Land_Permitting_Layer/FeatureServer/0
+
+    # Defensive cleanup in case a noisy string is ever passed in
+    u = re.split(r"\s|cimpath", u)[0].rstrip("/")
+
     m = re.search(r"/services/(.*?)/(featureserver|mapserver)/(\d+)$", u)
+
     if m:
-        return normalize(m.group(1) + m.group(3))
+        svc_name = re.sub(r"_view$", "", m.group(1))
+        return normalize(svc_name + m.group(3))
+
     return normalize(u)
 
 
@@ -551,6 +558,25 @@ def ensure_field(fc, field_name, field_type="TEXT", field_length=255):
     else:
         arcpy.management.AddField(fc, field_name, field_type)
 
+def resolve_field_conflicts(fc):
+    """
+    If the intersect output already has fields that clash with our standard
+    field names, rename them first so AddField doesn't choke and so our
+    standard fields are clean and empty.
+    """
+    standard_names = {f[0].lower() for f in STANDARD_FIELDS}
+    existing = arcpy.ListFields(fc)
+    
+    for f in existing:
+        if f.required:
+            continue
+        if f.name.lower() in standard_names:
+            new_name = f.name + "_src"
+            try:
+                arcpy.management.AlterField(fc, f.name, new_name, new_name)
+                arcpy.AddMessage(f"  Renamed conflicting field {f.name} -> {new_name}")
+            except Exception as ex:
+                arcpy.AddWarning(f"  Could not rename conflicting field {f.name}: {ex}")
 
 def add_standard_fields(fc):
     for field_name, field_type, field_length in STANDARD_FIELDS:
@@ -594,24 +620,15 @@ def keep_standard_fields_only(fc):
 
 
 def get_layer_datasource_text(layer):
-    """Return any useful URL/dataSource text from an ArcGIS Pro layer for matching."""
-    pieces = []
-    for attr in ("dataSource", "URI"):
-        try:
-            v = getattr(layer, attr, None)
-            if v:
-                pieces.append(str(v))
-        except Exception:
-            pass
+    """Return the dataSource string only. connectionProperties can contain noisy CIM text."""
     try:
-        pieces.append(str(layer.connectionProperties))
+        v = getattr(layer, "dataSource", None)
+        if v:
+            return str(v)
     except Exception:
         pass
-    try:
-        pieces.append(str(layer.getDefinition("V3")))
-    except Exception:
-        pass
-    return " ".join(pieces)
+
+    return ""
 
 
 def get_project_layers(map_name):
@@ -718,7 +735,7 @@ def find_layer_for_dataset(dataset, layers, by_norm_name, by_service_token):
             arcpy.AddWarning("Map lookup failed for USA_Flood_Hazard_Areas. Using FeatureServer URL fallback.")
             flood_layer = arcpy.management.MakeFeatureLayer(
                 flood_url,
-                "USA_Flood_Hazard_Areas_fallback"
+                "USA_Flood_Hazard_Areas"
             ).getOutput(0)
 
             return flood_layer
@@ -904,6 +921,7 @@ def create_lat_long_point_fc(output_gdb):
     if arcpy.Exists(out_fc):
         arcpy.management.Delete(out_fc)
     arcpy.management.CreateFeatureclass(output_gdb, "What_Is_The_Lat_Long", "POINT", spatial_reference=WGS84)
+    ensure_field(out_fc, "Result_ID", "LONG")
     add_standard_fields(out_fc)
     return out_fc
 
@@ -942,6 +960,18 @@ def append_to_latlong_points(source_fc, latlong_fc):
             insert.insertRow(new_row)
 
 
+def assign_result_ids(latlong_fc):
+    """Assign a simple 1-based Result_ID to each Where Is X,Y record."""
+    ensure_field(latlong_fc, "Result_ID", "LONG")
+
+    result_id = 1
+    with arcpy.da.UpdateCursor(latlong_fc, ["Result_ID"]) as cursor:
+        for row in cursor:
+            row[0] = result_id
+            cursor.updateRow(row)
+            result_id += 1
+
+
 def export_csv(latlong_fc, csv_path):
     folder = os.path.dirname(csv_path)
     if folder and not os.path.exists(folder):
@@ -951,6 +981,7 @@ def export_csv(latlong_fc, csv_path):
         writer = csv.writer(f)
 
         writer.writerow([
+            "Result ID",
             "Category",
             "Layer Name",
             "Area Name",
@@ -963,6 +994,7 @@ def export_csv(latlong_fc, csv_path):
         with arcpy.da.SearchCursor(
             latlong_fc,
             [
+                "Result_ID",
                 "Category",
                 "Layer_Name",
                 "Area_Name",
@@ -1084,6 +1116,7 @@ for i, dataset in enumerate(DATASETS, start=1):
             log(f"    [EMPTY] {lyr.name}")
             continue
 
+        resolve_field_conflicts(temp_fc)
         index_info = get_index_info(index_table, lyr.name, dataset)
         calculate_standard_values(temp_fc, dataset, lyr, source_geom_label, index_info)
         calc_lat_long_for_feature_class(temp_fc)
@@ -1123,6 +1156,7 @@ latlong_fc = create_lat_long_point_fc(output_gdb)
 for fc in final_outputs:
     append_to_latlong_points(fc, latlong_fc)
 latlong_count = int(arcpy.management.GetCount(latlong_fc)[0])
+assign_result_ids(latlong_fc)
 log(f"[OK] What_Is_The_Lat_Long records: {latlong_count}")
 
 # Export CSV.

@@ -26,6 +26,8 @@ Notes:
 - It uses APPEIT's hosted index table to identify Category, Field, and ResourceArea.
 - Area_Name uses the same APPEIT idea as GroupValue: if the index table says Field = COMMONNAME,
   Area_Name is calculated from COMMONNAME. If no Field is listed, Area_Name = NA.
+- Polygon and line conflict outputs are converted from multipart to singlepart after intersect so separate
+  physical overlap areas/segments are reported as separate conflict records.
 """
 
 import arcpy
@@ -1225,6 +1227,40 @@ for i, dataset in enumerate(DATASETS, start=1):
             empty += 1
             log(f"    [EMPTY] {lyr.name}")
             continue
+
+        # For polygon and line datasets, a long route buffer can intersect one large/long
+        # source feature in several disconnected places. PairwiseIntersect may preserve those
+        # disconnected overlap pieces as one multipart feature. Split polygon and line results
+        # to singlepart so each separate physical overlap area/segment becomes its own output
+        # record, lat/long point, and CSV row. Leave point results unchanged.
+        if source_geom_label in ("POLYGON", "LINE"):
+            singlepart_name = clean_name(f"sp_{prefix}_{source_geom_label}_{conflict_type}", 63)
+            singlepart_fc = os.path.join(scratch_gdb, singlepart_name)
+
+            if arcpy.Exists(singlepart_fc):
+                arcpy.management.Delete(singlepart_fc)
+
+            if source_geom_label == "POLYGON":
+                log("    Splitting multipart polygon overlaps into singlepart features...")
+            else:
+                log("    Splitting multipart line overlaps into singlepart features...")
+
+            arcpy.management.MultipartToSinglepart(temp_fc, singlepart_fc)
+
+            arcpy.management.Delete(temp_fc)
+            temp_fc = singlepart_fc
+
+            cnt = int(arcpy.management.GetCount(temp_fc)[0])
+            if cnt == 0:
+                arcpy.management.Delete(temp_fc)
+                empty += 1
+                log(f"    [EMPTY AFTER SINGLEPART] {lyr.name}")
+                continue
+
+            if source_geom_label == "POLYGON":
+                log(f"    [SINGLEPART] {cnt} polygon overlap feature(s)")
+            else:
+                log(f"    [SINGLEPART] {cnt} line overlap segment(s)")
 
         resolve_field_conflicts(temp_fc)
         index_info = get_index_info(index_table, lyr.name, dataset)
